@@ -1,0 +1,68 @@
+
+name: FreshMart Automated Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build-test-release:
+    name: Build, Test and Release FreshMart
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v6
+
+      - name: Set Up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Unit Tests
+        run: |
+          python -m pytest -v tests/test_unit.py
+
+      - name: Run Static Security Scan
+        run: |
+          python -m bandit -r app.py -ll -s B104
+
+      - name: Build Docker Image
+        run: |
+          docker build -t freshmart-app:${{ github.sha }} .
+
+      - name: Login to GitHub Container Registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Tag Release Image
+        run: |
+          IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}/freshmart
+          docker tag freshmart-app:${{ github.sha }} $IMAGE_NAME:${{ github.sha }}
+          docker tag freshmart-app:${{ github.sha }} $IMAGE_NAME:latest
+
+      - name: Publish Release Image
+        run: |
+          IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}/freshmart
+          docker push $IMAGE_NAME:${{ github.sha }}
+          docker push $IMAGE_NAME:latest
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "FreshMart ${GITHUB_REF_NAME}" \
+            --notes "FreshMart Docker image successfully built, tested and published."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
