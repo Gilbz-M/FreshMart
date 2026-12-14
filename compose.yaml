@@ -1,0 +1,45 @@
+
+services:
+  db:
+    image: postgres:17
+    container_name: freshmart-compose-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: freshmart
+      POSTGRES_USER: freshmart_user
+      POSTGRES_PASSWORD: freshmart123
+    ports:
+      - "5433:5432"
+    volumes:
+      - freshmart_data:/var/lib/postgresql
+      - freshmart_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freshmart_user -d freshmart"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: freshmart-compose-app
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: freshmart
+      DB_USER: freshmart_user
+      DB_PASSWORD: freshmart123
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  freshmart_data:
+    external: true
+    name: freshmart_data
+
+  freshmart_pgdata:
+    external: true
+    name: f422825a14f6fe597d96e9059fc4d5c7b1dad747a60698f400da7fcdc13d98bb

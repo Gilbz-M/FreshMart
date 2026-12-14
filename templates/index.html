@@ -1,0 +1,1304 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshMart | Supermarket Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .pos-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:20px;align-items:start}
+        .pos-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+        .pos-product{border:1px solid #e5e9e7;border-radius:12px;padding:15px;background:#fff;text-align:left;cursor:pointer;transition:.2s}
+        .pos-product:hover{border-color:#15945b;transform:translateY(-2px);box-shadow:0 5px 15px #0000000c}
+        .pos-product strong,.pos-product span{display:block}
+        .pos-product strong{margin-bottom:7px}
+        .pos-product span{font-size:13px;color:#64736b}
+        .pos-product .pos-price{color:#12834e;font-weight:700;margin-top:9px}
+        .pos-cart-total{display:flex;justify-content:space-between;gap:15px;padding:12px 0;border-bottom:1px solid #edf0ee}
+        .pos-cart-total.grand{font-size:20px;font-weight:800;border:0;padding-top:18px}
+        .pos-quantity{width:75px;padding:7px;border:1px solid #dce3df;border-radius:7px}
+        .pos-search{width:100%;padding:11px;border:1px solid #dce3df;border-radius:9px;margin-bottom:15px}
+        .pos-empty{padding:25px;text-align:center;color:#7b8981}
+        .receipt-box{border:1px dashed #aab8af;border-radius:12px;padding:20px;background:#fbfdfb}
+        .receipt-box h3{text-align:center;margin:0 0 5px}
+        .receipt-center{text-align:center;color:#65736b;font-size:13px}
+        .receipt-line{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #edf0ee}
+        .receipt-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+        .pos-hint{font-size:13px;color:#6b7a72;margin-top:10px}
+        @media(max-width:850px){.pos-layout{grid-template-columns:1fr}}
+        @media print{
+            body *{visibility:hidden!important}
+            #receiptArea,#receiptArea *{visibility:visible!important}
+            #receiptArea{position:absolute;left:0;top:0;width:100%;border:0!important}
+            .receipt-actions{display:none!important}
+        }
+    </style>
+</head>
+<body>
+<div class="app-layout">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">F</div>
+            <div><strong>FreshMart</strong><span>Management System</span></div>
+        </div>
+        <nav class="sidebar-nav">
+            <a class="nav-link active" href="#dashboard"><span>▦</span> Dashboard</a>
+            <a class="nav-link" href="#products"><span>▣</span> Products</a>
+            <a class="nav-link" href="#inventory"><span>▤</span> Inventory</a>
+            <a class="nav-link" href="#restocking"><span>↥</span> Stock Restocking</a>
+            <a class="nav-link" href="#pos"><span>▧</span> Point of Sale</a>
+            <a class="nav-link" href="#suppliers"><span>♧</span> Suppliers</a>
+            <a class="nav-link" href="#customers"><span>♙</span> Customers</a>
+            <a class="nav-link" href="#reports"><span>▥</span> Reports</a>
+        </nav>
+        <div class="sidebar-bottom">
+            <div class="system-status"><span class="status-dot"></span><div><strong>System online</strong><small>Database connected</small></div></div>
+            <small class="sidebar-copy">FreshMart © 2026</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">SUPERMARKET OPERATIONS</p>
+                <h1>FreshMart Dashboard</h1>
+            </div>
+            <div class="topbar-right">
+                <span class="online-pill"><span class="status-dot"></span> Online</span>
+                <button class="button button-light" type="button" onclick="refreshData()">↻ Refresh data</button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="page-section">
+            <div class="section-heading">
+                <div><p class="eyebrow">OVERVIEW</p><h2>Dashboard overview</h2><p class="muted">A quick view of your supermarket operations.</p></div>
+            </div>
+            <div class="stats-grid">
+                <article class="stat-card"><div class="stat-icon green">▣</div><div><p>Total products</p><strong id="totalProducts">0</strong><small>Products registered</small></div></article>
+                <article class="stat-card"><div class="stat-icon blue">▤</div><div><p>Total stock units</p><strong id="totalUnits">0</strong><small>Units in inventory</small></div></article>
+                <article class="stat-card"><div class="stat-icon amber">!</div><div><p>Low stock items</p><strong id="lowStockCount">0</strong><small>Need restocking</small></div></article>
+                <article class="stat-card"><div class="stat-icon red">×</div><div><p>Out of stock</p><strong id="outOfStockCount">0</strong><small>Currently unavailable</small></div></article>
+            </div>
+            <div class="panel">
+                <div class="panel-heading">
+                    <div><h3>Low stock alerts</h3><p class="muted">Products with fewer than 10 units remaining.</p></div>
+                    <button class="button button-light button-small" type="button" onclick="refreshData()">Refresh</button>
+                </div>
+                <div class="table-wrapper">
+                    <table><thead><tr><th>Product</th><th>SKU</th><th>Available stock</th><th>Status</th></tr></thead>
+                    <tbody id="lowStockList"><tr><td colspan="4" class="empty-state">Loading stock information...</td></tr></tbody></table>
+                </div>
+                <p id="lowStockMessage" class="message"></p>
+            </div>
+        </section>
+
+        <!-- PRODUCTS -->
+        <section id="products" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">CATALOGUE</p><h2>Product management</h2><p class="muted">Add, update and manage supermarket products.</p></div></div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Add a product</h3><p class="muted">Enter the product details below.</p></div></div>
+                <form id="productForm" class="form-grid">
+                    <label>Product name<input type="text" id="name" required placeholder="e.g. Rice"></label>
+                    <label>SKU<input type="text" id="sku" required placeholder="e.g. FM004"></label>
+                    <label>Price (RWF)<input type="number" id="price" min="0" step="0.01" required></label>
+                    <label>Initial stock quantity<input type="number" id="stock_quantity" min="0" step="1" required></label>
+                    <label class="form-span">Assigned supplier<select id="supplier_id"><option value="">Select supplier (optional)</option></select></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">＋ Add product</button><p id="productMessage" class="message"></p></div>
+                </form>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Product list</h3><p class="muted">All products registered in FreshMart.</p></div><span class="count-pill" id="productCountLabel">0 products</span></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Product</th><th>SKU</th><th>Price</th><th>Stock</th><th>Supplier</th><th>Actions</th></tr></thead>
+                    <tbody id="productList"><tr><td colspan="6" class="empty-state">Loading products...</td></tr></tbody>
+                </table></div>
+            </div>
+            <div class="panel hidden" id="editSection">
+                <div class="panel-heading"><div><h3>Edit product</h3><p class="muted">Update the selected product details.</p></div><button type="button" class="button button-light button-small" onclick="cancelEdit()">Cancel</button></div>
+                <form id="editProductForm" class="form-grid">
+                    <input type="hidden" id="editId">
+                    <label>Product name<input type="text" id="editName" required></label>
+                    <label>SKU<input type="text" id="editSku" required></label>
+                    <label>Price (RWF)<input type="number" id="editPrice" min="0" step="0.01" required></label>
+                    <label>Stock quantity<input type="number" id="editStock" min="0" step="1" required></label>
+                    <label class="form-span">Assigned supplier<select id="editSupplierId"><option value="">No supplier</option></select></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">Save changes</button><p id="editProductMessage" class="message"></p></div>
+                </form>
+            </div>
+        </section>
+
+        <!-- INVENTORY -->
+        <section id="inventory" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">STOCK CONTROL</p><h2>Inventory</h2><p class="muted">Search and monitor the stock available in your store.</p></div></div>
+            <div class="mini-stats">
+                <div><span>Total products</span><strong id="inventoryTotal">0</strong></div>
+                <div><span>Total units</span><strong id="inventoryUnits">0</strong></div>
+                <div><span>Low stock</span><strong id="inventoryLow">0</strong></div>
+                <div><span>Out of stock</span><strong id="inventoryOut">0</strong></div>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Inventory list</h3><p class="muted">Search by product name or SKU.</p></div><input class="search-input" type="search" id="inventorySearch" placeholder="Search inventory..."></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Product</th><th>SKU</th><th>Unit price</th><th>Available stock</th><th>Stock status</th></tr></thead>
+                    <tbody id="inventoryList"><tr><td colspan="5" class="empty-state">Loading inventory...</td></tr></tbody>
+                </table></div>
+            </div>
+        </section>
+
+        <!-- STOCK RESTOCKING -->
+        <section id="restocking" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">INVENTORY CONTROL</p><h2>Stock restocking</h2><p class="muted">Record deliveries from suppliers and automatically update product stock.</p></div></div>
+            <div class="restock-layout">
+                <div class="panel">
+                    <div class="panel-heading"><div><h3>Receive new stock</h3><p class="muted">Choose a product and record the delivered quantity.</p></div><span class="restock-icon">↥</span></div>
+                    <form id="restockForm" class="form-grid">
+                        <label class="form-span">Product<select id="restockProduct" required><option value="">Select a product</option></select></label>
+                        <label>Assigned supplier<select id="restockSupplier" required disabled><option value="">Select a product first</option></select></label>
+                        <label>Quantity received<input type="number" id="restockQuantity" min="1" step="1" required></label>
+                        <label class="form-span">Delivery notes (optional)<textarea id="restockNotes" rows="3"></textarea></label>
+                        <div class="stock-preview form-span" id="restockPreview">Select a product to view its current stock.</div>
+                        <div class="form-actions form-span"><button class="button button-primary" type="submit">＋ Record stock received</button><p id="restockMessage" class="message"></p></div>
+                    </form>
+                </div>
+                <div class="panel restock-info">
+                    <div class="panel-heading"><div><h3>How restocking works</h3><p class="muted">Keep inventory records accurate.</p></div></div>
+                    <ol class="steps-list">
+                        <li><span>1</span><div><strong>Select a product</strong><p>Choose a product that already has a supplier assigned.</p></div></li>
+                        <li><span>2</span><div><strong>Enter delivered quantity</strong><p>Record the number of units received.</p></div></li>
+                        <li><span>3</span><div><strong>Save the receipt</strong><p>FreshMart increases stock and stores a delivery record.</p></div></li>
+                    </ol>
+                    <div class="note-box"><strong>Important</strong><p>Restocking adds to existing stock. It does not replace the current quantity.</p></div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Stock receipt history</h3><p class="muted">A record of previous supplier deliveries.</p></div><button class="button button-light button-small" type="button" onclick="loadStockReceipts()">↻ Refresh history</button></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Date received</th><th>Product</th><th>SKU</th><th>Supplier</th><th>Quantity received</th><th>Notes</th></tr></thead>
+                    <tbody id="stockReceiptList"><tr><td colspan="6" class="empty-state">Loading stock receipts...</td></tr></tbody>
+                </table></div>
+            </div>
+        </section>
+
+        <!-- POINT OF SALE -->
+        <section id="pos" class="page-section">
+            <div class="section-heading">
+                <div><p class="eyebrow">SALES AND CHECKOUT</p><h2>Point of Sale</h2><p class="muted">Select products, prepare a shopping cart and complete customer purchases.</p></div>
+            </div>
+
+            <div class="pos-layout">
+                <div class="panel">
+                    <div class="panel-heading"><div><h3>Available products</h3><p class="muted">Select a product to add it to the cart.</p></div><span class="count-pill" id="posProductCount">0 products</span></div>
+                    <input class="pos-search" id="posSearch" type="search" placeholder="Search products by name or SKU...">
+                    <div class="pos-product-grid" id="posProductGrid"><div class="pos-empty">Loading products...</div></div>
+                    <p class="pos-hint">Products with zero stock cannot be added to a sale.</p>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-heading"><div><h3>Current sale</h3><p class="muted">Review items before checkout.</p></div><span class="count-pill" id="cartCount">0 items</span></div>
+                    <label style="display:block;margin-bottom:15px">Customer (optional)
+                        <select id="posCustomer" style="width:100%;margin-top:7px">
+                            <option value="">Walk-in customer</option>
+                        </select>
+                    </label>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Subtotal</th><th></th></tr></thead>
+                            <tbody id="cartList"><tr><td colspan="5" class="empty-state">Your cart is empty.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="pos-cart-total"><span>Items</span><strong id="cartItemCount">0</strong></div>
+                    <div class="pos-cart-total grand"><span>Total</span><strong id="cartTotal">0 RWF</strong></div>
+                    <div class="receipt-actions">
+                        <button class="button button-light" type="button" onclick="clearCart()">Clear cart</button>
+                        <button class="button button-primary" id="checkoutButton" type="button" onclick="checkoutSale()">Complete sale</button>
+                    </div>
+                    <p id="posMessage" class="message"></p>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="receiptPanel">
+                <div class="panel-heading"><div><h3>Sale receipt</h3><p class="muted">The transaction was saved successfully.</p></div></div>
+                <div class="receipt-box" id="receiptArea"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Sales history</h3><p class="muted">Recent completed transactions.</p></div><button class="button button-light button-small" type="button" onclick="loadSales()">↻ Refresh sales</button></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Items</th><th>Total amount</th></tr></thead>
+                    <tbody id="salesList"><tr><td colspan="5" class="empty-state">Loading sales...</td></tr></tbody>
+                </table></div>
+                <p id="salesMessage" class="message"></p>
+            </div>
+        </section>
+
+        <!-- SUPPLIERS -->
+        <section id="suppliers" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">PROCUREMENT</p><h2>Supplier management</h2><p class="muted">Maintain supplier contacts and link suppliers to products.</p></div></div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Add a supplier</h3><p class="muted">Register a supplier's contact information.</p></div></div>
+                <form id="supplierForm" class="form-grid">
+                    <label>Supplier name<input type="text" id="supplierName" required></label>
+                    <label>Email address<input type="email" id="supplierEmail" required></label>
+                    <label>Phone number<input type="text" id="supplierPhone"></label>
+                    <label>Address<input type="text" id="supplierAddress"></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">＋ Add supplier</button><p id="supplierMessage" class="message"></p></div>
+                </form>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Supplier list</h3><p class="muted">Registered FreshMart suppliers.</p></div><span class="count-pill" id="supplierCountLabel">0 suppliers</span></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Supplier</th><th>Email</th><th>Phone</th><th>Address</th><th>Actions</th></tr></thead>
+                    <tbody id="supplierList"><tr><td colspan="5" class="empty-state">Loading suppliers...</td></tr></tbody>
+                </table></div>
+            </div>
+            <div class="panel hidden" id="editSupplierSection">
+                <div class="panel-heading"><div><h3>Edit supplier</h3><p class="muted">Update supplier contact information.</p></div><button type="button" class="button button-light button-small" onclick="cancelSupplierEdit()">Cancel</button></div>
+                <form id="editSupplierForm" class="form-grid">
+                    <input type="hidden" id="editSupplierRecordId">
+                    <label>Supplier name<input type="text" id="editSupplierName" required></label>
+                    <label>Email address<input type="email" id="editSupplierEmail" required></label>
+                    <label>Phone number<input type="text" id="editSupplierPhone"></label>
+                    <label>Address<input type="text" id="editSupplierAddress"></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">Save supplier</button><p id="editSupplierMessage" class="message"></p></div>
+                </form>
+            </div>
+        </section>
+
+        <!-- CUSTOMERS -->
+        <section id="customers" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">CUSTOMER RELATIONSHIPS</p><h2>Customer management</h2><p class="muted">Register customers, manage their details and reward loyalty points.</p></div></div>
+            <div class="customer-summary">
+                <div class="customer-summary-icon">♙</div>
+                <div><span>Registered customers</span><strong id="customerCount">0</strong></div>
+                <div class="customer-summary-note">Build stronger relationships with FreshMart customers.</div>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Register a customer</h3><p class="muted">Add a customer to the FreshMart loyalty programme.</p></div></div>
+                <form id="customerForm" class="form-grid">
+                    <label>Customer name<input type="text" id="customerName" required maxlength="150"></label>
+                    <label>Email address<input type="email" id="customerEmail" maxlength="150"></label>
+                    <label>Phone number<input type="text" id="customerPhone" maxlength="30"></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">＋ Register customer</button><p id="customerMessage" class="message"></p></div>
+                </form>
+            </div>
+            <div class="panel">
+                <div class="panel-heading customer-list-heading"><div><h3>Customer directory</h3><p class="muted">View and manage registered customers.</p></div><input class="search-input" type="search" id="customerSearch" placeholder="Search customers..."></div>
+                <div class="table-wrapper"><table>
+                    <thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Loyalty points</th><th>Registered</th><th>Actions</th></tr></thead>
+                    <tbody id="customerList"><tr><td colspan="6" class="empty-state">Loading customers...</td></tr></tbody>
+                </table></div>
+            </div>
+            <div class="panel hidden" id="editCustomerSection">
+                <div class="panel-heading"><div><h3>Edit customer</h3><p class="muted">Update the selected customer's information.</p></div><button type="button" class="button button-light button-small" onclick="cancelCustomerEdit()">Cancel</button></div>
+                <form id="editCustomerForm" class="form-grid">
+                    <input type="hidden" id="editCustomerId">
+                    <label>Customer name<input type="text" id="editCustomerName" required maxlength="150"></label>
+                    <label>Email address<input type="email" id="editCustomerEmail" maxlength="150"></label>
+                    <label>Phone number<input type="text" id="editCustomerPhone" maxlength="30"></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">Save customer changes</button><p id="editCustomerMessage" class="message"></p></div>
+                </form>
+            </div>
+            <div class="panel">
+                <div class="panel-heading"><div><h3>Reward loyalty points</h3><p class="muted">Add points to a customer's existing loyalty balance.</p></div><span class="loyalty-icon">★</span></div>
+                <form id="loyaltyForm" class="form-grid">
+                    <label class="form-span">Select customer<select id="loyaltyCustomerId" required><option value="">Select a customer</option></select></label>
+                    <label>Points to award<input type="number" id="loyaltyPoints" min="1" step="1" required></label>
+                    <div class="form-actions form-span"><button class="button button-primary" type="submit">＋ Award points</button><p id="loyaltyMessage" class="message"></p></div>
+                </form>
+                <p class="muted loyalty-help">Awarded points are added to the customer's current balance.</p>
+            </div>
+        </section>
+
+        <!-- REPORTS -->
+        <section id="reports" class="page-section">
+            <div class="section-heading"><div><p class="eyebrow">ANALYTICS</p><h2>Reports</h2><p class="muted">Sales and operational reporting will be implemented after the POS module.</p></div></div>
+            <div class="placeholder-card"><div class="placeholder-icon">▥</div><h3>Reports module coming next</h3><p>This section will provide daily sales summaries and inventory reports.</p></div>
+        </section>
+
+        <footer class="main-footer"><span>FreshMart Supermarket Management System</span><span>Built for reliable store operations</span></footer>
+    </main>
+</div>
+
+<script>
+const API = "/api";
+let allProducts = [];
+let allSuppliers = [];
+let allCustomers = [];
+let cart = [];
+
+function formatPrice(value) {
+    return new Intl.NumberFormat("en-RW", { maximumFractionDigits: 2 }).format(Number(value || 0)) + " RWF";
+}
+
+function getStockStatus(quantity) {
+    const stock = Number(quantity || 0);
+    if (stock <= 0) return { label: "Out of stock", className: "stock-out" };
+    if (stock < 10) return { label: "Low stock", className: "stock-low" };
+    return { label: "In stock", className: "stock-good" };
+}
+
+function showMessage(id, message, type = "success") {
+    const element = document.getElementById(id);
+    if (!element) return;
+    element.textContent = message;
+    element.className = "message " + type;
+}
+
+function makeCell(row, value, className = "") {
+    const cell = document.createElement("td");
+    cell.textContent = value == null || value === "" ? "—" : String(value);
+    if (className) cell.className = className;
+    row.appendChild(cell);
+    return cell;
+}
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || data.message || "The request could not be completed.");
+    return data;
+}
+
+function supplierName(id) {
+    const supplier = allSuppliers.find(item => String(item.id) === String(id));
+    return supplier ? supplier.name : "Not assigned";
+}
+
+// PRODUCT MANAGEMENT
+
+async function loadProducts() {
+    allProducts = await apiRequest(`${API}/products`);
+    renderProducts();
+    renderInventory();
+    updateStatistics();
+    await loadLowStock();
+    populateProductSupplierDropdowns();
+    renderPosProducts();
+}
+
+function populateProductSupplierDropdowns() {
+    ["supplier_id", "editSupplierId"].forEach(id => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const previous = select.value;
+        const firstText = id === "supplier_id" ? "Select supplier (optional)" : "No supplier";
+        select.replaceChildren(new Option(firstText, ""));
+        allSuppliers.forEach(supplier => select.add(new Option(supplier.name, supplier.id)));
+        if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    });
+}
+
+function renderProducts() {
+    const tbody = document.getElementById("productList");
+    tbody.replaceChildren();
+    document.getElementById("productCountLabel").textContent = `${allProducts.length} products`;
+
+    if (!allProducts.length) {
+        const row = tbody.insertRow();
+        makeCell(row, "No products have been added yet.", "empty-state").colSpan = 6;
+        return;
+    }
+
+    allProducts.forEach(product => {
+        const row = tbody.insertRow();
+        makeCell(row, product.name);
+        makeCell(row, product.sku);
+        makeCell(row, formatPrice(product.price));
+        makeCell(row, product.stock_quantity);
+        makeCell(row, supplierName(product.supplier_id));
+
+        const actions = row.insertCell();
+        actions.className = "action-cell";
+
+        const edit = document.createElement("button");
+        edit.className = "button button-light button-small";
+        edit.textContent = "Edit";
+        edit.type = "button";
+        edit.addEventListener("click", () => editProduct(product.id));
+
+        const remove = document.createElement("button");
+        remove.className = "button button-danger button-small";
+        remove.textContent = "Delete";
+        remove.type = "button";
+        remove.addEventListener("click", () => deleteProduct(product.id));
+        actions.append(edit, remove);
+    });
+}
+
+function renderInventory() {
+    const search = (document.getElementById("inventorySearch")?.value || "").toLowerCase();
+    const filtered = allProducts.filter(product => `${product.name} ${product.sku}`.toLowerCase().includes(search));
+    const tbody = document.getElementById("inventoryList");
+    tbody.replaceChildren();
+
+    if (!filtered.length) {
+        const row = tbody.insertRow();
+        makeCell(row, "No matching inventory records.", "empty-state").colSpan = 5;
+        return;
+    }
+
+    filtered.forEach(product => {
+        const row = tbody.insertRow();
+        const status = getStockStatus(product.stock_quantity);
+        makeCell(row, product.name);
+        makeCell(row, product.sku);
+        makeCell(row, formatPrice(product.price));
+        makeCell(row, product.stock_quantity);
+        const cell = row.insertCell();
+        const badge = document.createElement("span");
+        badge.className = `stock-badge ${status.className}`;
+        badge.textContent = status.label;
+        cell.appendChild(badge);
+    });
+}
+
+function updateStatistics() {
+    const totalUnits = allProducts.reduce((sum, product) => sum + Number(product.stock_quantity || 0), 0);
+    const low = allProducts.filter(product => Number(product.stock_quantity) > 0 && Number(product.stock_quantity) < 10).length;
+    const out = allProducts.filter(product => Number(product.stock_quantity) <= 0).length;
+
+    document.getElementById("totalProducts").textContent = allProducts.length;
+    document.getElementById("totalUnits").textContent = totalUnits;
+    document.getElementById("lowStockCount").textContent = low;
+    document.getElementById("outOfStockCount").textContent = out;
+    document.getElementById("inventoryTotal").textContent = allProducts.length;
+    document.getElementById("inventoryUnits").textContent = totalUnits;
+    document.getElementById("inventoryLow").textContent = low;
+    document.getElementById("inventoryOut").textContent = out;
+}
+
+async function loadLowStock() {
+    const tbody = document.getElementById("lowStockList");
+    tbody.replaceChildren();
+
+    try {
+        const result = await apiRequest(`${API}/low-stock`);
+        const products = Array.isArray(result) ? result : (result.products || []);
+        if (!products.length) {
+            const row = tbody.insertRow();
+            makeCell(row, "No low-stock products. Inventory looks good!", "empty-state").colSpan = 4;
+            return;
+        }
+        products.forEach(product => {
+            const row = tbody.insertRow();
+            makeCell(row, product.name);
+            makeCell(row, product.sku);
+            makeCell(row, product.stock_quantity);
+            const cell = row.insertCell();
+            const badge = document.createElement("span");
+            const status = getStockStatus(product.stock_quantity);
+            badge.className = `stock-badge ${status.className}`;
+            badge.textContent = status.label;
+            cell.appendChild(badge);
+        });
+    } catch (error) {
+        showMessage("lowStockMessage", error.message, "error");
+    }
+}
+
+document.getElementById("productForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const payload = {
+        name: document.getElementById("name").value.trim(),
+        sku: document.getElementById("sku").value.trim(),
+        price: Number(document.getElementById("price").value),
+        stock_quantity: Number(document.getElementById("stock_quantity").value),
+        supplier_id: document.getElementById("supplier_id").value || null
+    };
+    try {
+        await apiRequest(`${API}/products`, { method: "POST", body: JSON.stringify(payload) });
+        event.target.reset();
+        showMessage("productMessage", "Product added successfully.");
+        await loadProducts();
+        populateRestockProducts();
+    } catch (error) {
+        showMessage("productMessage", error.message, "error");
+    }
+});
+
+function editProduct(id) {
+    const product = allProducts.find(item => Number(item.id) === Number(id));
+    if (!product) return;
+    document.getElementById("editId").value = product.id;
+    document.getElementById("editName").value = product.name;
+    document.getElementById("editSku").value = product.sku;
+    document.getElementById("editPrice").value = product.price;
+    document.getElementById("editStock").value = product.stock_quantity;
+    document.getElementById("editSupplierId").value = product.supplier_id || "";
+    document.getElementById("editSection").classList.remove("hidden");
+    document.getElementById("editSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cancelEdit() {
+    document.getElementById("editSection").classList.add("hidden");
+}
+
+document.getElementById("editProductForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const id = document.getElementById("editId").value;
+    const payload = {
+        name: document.getElementById("editName").value.trim(),
+        sku: document.getElementById("editSku").value.trim(),
+        price: Number(document.getElementById("editPrice").value),
+        stock_quantity: Number(document.getElementById("editStock").value),
+        supplier_id: document.getElementById("editSupplierId").value || null
+    };
+    try {
+        await apiRequest(`${API}/products/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        showMessage("editProductMessage", "Product updated successfully.");
+        await loadProducts();
+        populateRestockProducts();
+        cancelEdit();
+    } catch (error) {
+        showMessage("editProductMessage", error.message, "error");
+    }
+});
+
+async function deleteProduct(id) {
+    if (!confirm("Are you sure you want to delete this product?")) return;
+    try {
+        await apiRequest(`${API}/products/${id}`, { method: "DELETE" });
+        cart = cart.filter(item => Number(item.product_id) !== Number(id));
+        renderCart();
+        await loadProducts();
+        populateRestockProducts();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// SUPPLIER MANAGEMENT
+
+async function loadSuppliers() {
+    allSuppliers = await apiRequest(`${API}/suppliers`);
+    renderSuppliers();
+    populateProductSupplierDropdowns();
+}
+
+function renderSuppliers() {
+    const tbody = document.getElementById("supplierList");
+    tbody.replaceChildren();
+    document.getElementById("supplierCountLabel").textContent = `${allSuppliers.length} suppliers`;
+
+    if (!allSuppliers.length) {
+        const row = tbody.insertRow();
+        makeCell(row, "No suppliers registered yet.", "empty-state").colSpan = 5;
+        return;
+    }
+
+    allSuppliers.forEach(supplier => {
+        const row = tbody.insertRow();
+        makeCell(row, supplier.name);
+        makeCell(row, supplier.email);
+        makeCell(row, supplier.phone);
+        makeCell(row, supplier.address);
+        const actions = row.insertCell();
+        actions.className = "action-cell";
+
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "button button-light button-small";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => editSupplier(supplier.id));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "button button-danger button-small";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => deleteSupplier(supplier.id));
+        actions.append(edit, remove);
+    });
+}
+
+document.getElementById("supplierForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const payload = {
+        name: document.getElementById("supplierName").value.trim(),
+        email: document.getElementById("supplierEmail").value.trim(),
+        phone: document.getElementById("supplierPhone").value.trim(),
+        address: document.getElementById("supplierAddress").value.trim()
+    };
+    try {
+        await apiRequest(`${API}/suppliers`, { method: "POST", body: JSON.stringify(payload) });
+        event.target.reset();
+        showMessage("supplierMessage", "Supplier added successfully.");
+        await loadSuppliers();
+        await loadProducts();
+        populateRestockProducts();
+    } catch (error) {
+        showMessage("supplierMessage", error.message, "error");
+    }
+});
+
+function editSupplier(id) {
+    const supplier = allSuppliers.find(item => Number(item.id) === Number(id));
+    if (!supplier) return;
+    document.getElementById("editSupplierRecordId").value = supplier.id;
+    document.getElementById("editSupplierName").value = supplier.name;
+    document.getElementById("editSupplierEmail").value = supplier.email;
+    document.getElementById("editSupplierPhone").value = supplier.phone || "";
+    document.getElementById("editSupplierAddress").value = supplier.address || "";
+    document.getElementById("editSupplierSection").classList.remove("hidden");
+    document.getElementById("editSupplierSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cancelSupplierEdit() {
+    document.getElementById("editSupplierSection").classList.add("hidden");
+}
+
+document.getElementById("editSupplierForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const id = document.getElementById("editSupplierRecordId").value;
+    const payload = {
+        name: document.getElementById("editSupplierName").value.trim(),
+        email: document.getElementById("editSupplierEmail").value.trim(),
+        phone: document.getElementById("editSupplierPhone").value.trim(),
+        address: document.getElementById("editSupplierAddress").value.trim()
+    };
+    try {
+        await apiRequest(`${API}/suppliers/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        showMessage("editSupplierMessage", "Supplier updated successfully.");
+        await loadSuppliers();
+        await loadProducts();
+        cancelSupplierEdit();
+    } catch (error) {
+        showMessage("editSupplierMessage", error.message, "error");
+    }
+});
+
+async function deleteSupplier(id) {
+    if (!confirm("Are you sure you want to delete this supplier? Products assigned to this supplier may prevent deletion.")) return;
+    try {
+        await apiRequest(`${API}/suppliers/${id}`, { method: "DELETE" });
+        await loadSuppliers();
+        await loadProducts();
+        populateRestockProducts();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// STOCK RESTOCKING
+
+function populateRestockProducts() {
+    const select = document.getElementById("restockProduct");
+    const selected = select.value;
+    select.replaceChildren(new Option("Select a product", ""));
+    allProducts.forEach(product => {
+        const supplier = allSuppliers.find(item => Number(item.id) === Number(product.supplier_id));
+        const option = new Option(`${product.name} (${product.sku})`, product.id);
+        option.disabled = !supplier;
+        if (!supplier) option.textContent += " — no supplier assigned";
+        select.add(option);
+    });
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+    updateRestockProduct();
+}
+
+function updateRestockProduct() {
+    const productId = document.getElementById("restockProduct").value;
+    const supplierSelect = document.getElementById("restockSupplier");
+    const preview = document.getElementById("restockPreview");
+    supplierSelect.replaceChildren();
+    const product = allProducts.find(item => String(item.id) === String(productId));
+
+    if (!product) {
+        supplierSelect.add(new Option("Select a product first", ""));
+        supplierSelect.disabled = true;
+        preview.textContent = "Select a product to view its current stock.";
+        return;
+    }
+    const supplier = allSuppliers.find(item => Number(item.id) === Number(product.supplier_id));
+    if (!supplier) {
+        supplierSelect.add(new Option("No supplier assigned", ""));
+        supplierSelect.disabled = true;
+        preview.textContent = `${product.name} currently has ${product.stock_quantity} units. Assign a supplier before restocking.`;
+        return;
+    }
+    supplierSelect.add(new Option(supplier.name, supplier.id));
+    supplierSelect.value = String(supplier.id);
+    supplierSelect.disabled = false;
+    preview.textContent = `${product.name} currently has ${product.stock_quantity} units. Supplier: ${supplier.name}.`;
+}
+
+document.getElementById("restockProduct").addEventListener("change", updateRestockProduct);
+
+document.getElementById("restockForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const productId = document.getElementById("restockProduct").value;
+    const supplierId = document.getElementById("restockSupplier").value;
+    const quantity = Number(document.getElementById("restockQuantity").value);
+
+    if (!productId || !supplierId) {
+        showMessage("restockMessage", "Select a product with an assigned supplier.", "error");
+        return;
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+        showMessage("restockMessage", "Enter a whole quantity greater than zero.", "error");
+        return;
+    }
+    const payload = {
+        product_id: Number(productId),
+        supplier_id: Number(supplierId),
+        quantity,
+        notes: document.getElementById("restockNotes").value.trim()
+    };
+    try {
+        const result = await apiRequest(`${API}/restock`, { method: "POST", body: JSON.stringify(payload) });
+        showMessage("restockMessage", `Stock received successfully. Previous stock: ${result.previous_stock}; received: ${result.received_quantity}; new stock: ${result.new_stock}.`);
+        event.target.reset();
+        await loadProducts();
+        populateRestockProducts();
+        await loadStockReceipts();
+    } catch (error) {
+        showMessage("restockMessage", error.message, "error");
+    }
+});
+
+async function loadStockReceipts() {
+    const tbody = document.getElementById("stockReceiptList");
+    tbody.replaceChildren();
+    try {
+        const receipts = await apiRequest(`${API}/stock-receipts`);
+        if (!receipts.length) {
+            const row = tbody.insertRow();
+            makeCell(row, "No stock receipts recorded yet.", "empty-state").colSpan = 6;
+            return;
+        }
+        receipts.forEach(receipt => {
+            const row = tbody.insertRow();
+            makeCell(row, receipt.received_at ? new Date(receipt.received_at).toLocaleString() : "—");
+            makeCell(row, receipt.product_name);
+            makeCell(row, receipt.sku);
+            makeCell(row, receipt.supplier_name);
+            makeCell(row, receipt.quantity);
+            makeCell(row, receipt.notes);
+        });
+    } catch (error) {
+        const row = tbody.insertRow();
+        makeCell(row, error.message, "empty-state").colSpan = 6;
+    }
+}
+
+// CUSTOMER MANAGEMENT
+
+async function loadCustomers() {
+    allCustomers = await apiRequest(`${API}/customers`);
+    renderCustomers();
+    populateLoyaltyCustomers();
+    populatePosCustomers();
+}
+
+function renderCustomers() {
+    const tbody = document.getElementById("customerList");
+    const search = (document.getElementById("customerSearch").value || "").toLowerCase();
+    const filtered = allCustomers.filter(customer =>
+        `${customer.name || ""} ${customer.email || ""} ${customer.phone || ""}`.toLowerCase().includes(search)
+    );
+    tbody.replaceChildren();
+    document.getElementById("customerCount").textContent = allCustomers.length;
+
+    if (!filtered.length) {
+        const row = tbody.insertRow();
+        makeCell(row, search ? "No customers match your search." : "No customers registered yet.", "empty-state").colSpan = 6;
+        return;
+    }
+
+    filtered.forEach(customer => {
+        const row = tbody.insertRow();
+        makeCell(row, customer.name);
+        makeCell(row, customer.email);
+        makeCell(row, customer.phone);
+        makeCell(row, Number(customer.loyalty_points || 0).toLocaleString());
+        makeCell(row, customer.created_at ? new Date(customer.created_at).toLocaleDateString() : "—");
+        const actions = row.insertCell();
+        actions.className = "action-cell";
+
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "button button-light button-small";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => editCustomer(customer.id));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "button button-danger button-small";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => deleteCustomer(customer.id));
+        actions.append(edit, remove);
+    });
+}
+
+function populateLoyaltyCustomers() {
+    const select = document.getElementById("loyaltyCustomerId");
+    const selected = select.value;
+    select.replaceChildren(new Option("Select a customer", ""));
+    allCustomers.forEach(customer => {
+        select.add(new Option(`${customer.name} — ${Number(customer.loyalty_points || 0)} points`, customer.id));
+    });
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
+
+function populatePosCustomers() {
+    const select = document.getElementById("posCustomer");
+    const selected = select.value;
+    select.replaceChildren(new Option("Walk-in customer", ""));
+    allCustomers.forEach(customer => select.add(new Option(customer.name, customer.id)));
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
+
+document.getElementById("customerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const payload = {
+        name: document.getElementById("customerName").value.trim(),
+        email: document.getElementById("customerEmail").value.trim(),
+        phone: document.getElementById("customerPhone").value.trim()
+    };
+    try {
+        await apiRequest(`${API}/customers`, { method: "POST", body: JSON.stringify(payload) });
+        event.target.reset();
+        showMessage("customerMessage", "Customer registered successfully.");
+        await loadCustomers();
+    } catch (error) {
+        showMessage("customerMessage", error.message, "error");
+    }
+});
+
+function editCustomer(id) {
+    const customer = allCustomers.find(item => Number(item.id) === Number(id));
+    if (!customer) return;
+    document.getElementById("editCustomerId").value = customer.id;
+    document.getElementById("editCustomerName").value = customer.name || "";
+    document.getElementById("editCustomerEmail").value = customer.email || "";
+    document.getElementById("editCustomerPhone").value = customer.phone || "";
+    document.getElementById("editCustomerSection").classList.remove("hidden");
+    document.getElementById("editCustomerSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cancelCustomerEdit() {
+    document.getElementById("editCustomerSection").classList.add("hidden");
+}
+
+document.getElementById("editCustomerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const id = document.getElementById("editCustomerId").value;
+    const payload = {
+        name: document.getElementById("editCustomerName").value.trim(),
+        email: document.getElementById("editCustomerEmail").value.trim(),
+        phone: document.getElementById("editCustomerPhone").value.trim()
+    };
+    try {
+        await apiRequest(`${API}/customers/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        showMessage("editCustomerMessage", "Customer details updated successfully.");
+        await loadCustomers();
+        cancelCustomerEdit();
+    } catch (error) {
+        showMessage("editCustomerMessage", error.message, "error");
+    }
+});
+
+async function deleteCustomer(id) {
+    if (!confirm("Are you sure you want to delete this customer?")) return;
+    try {
+        await apiRequest(`${API}/customers/${id}`, { method: "DELETE" });
+        await loadCustomers();
+        showMessage("customerMessage", "Customer deleted successfully.");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+document.getElementById("loyaltyForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const customerId = document.getElementById("loyaltyCustomerId").value;
+    const points = Number(document.getElementById("loyaltyPoints").value);
+    if (!customerId) {
+        showMessage("loyaltyMessage", "Please select a customer.", "error");
+        return;
+    }
+    if (!Number.isInteger(points) || points <= 0) {
+        showMessage("loyaltyMessage", "Enter a whole number of points greater than zero.", "error");
+        return;
+    }
+    try {
+        const result = await apiRequest(`${API}/customers/${customerId}/loyalty`, {
+            method: "POST", body: JSON.stringify({ points })
+        });
+        event.target.reset();
+        showMessage("loyaltyMessage", `Successfully awarded ${points} points. New balance: ${result.total_loyalty_points} points.`);
+        await loadCustomers();
+    } catch (error) {
+        showMessage("loyaltyMessage", error.message, "error");
+    }
+});
+
+document.getElementById("customerSearch").addEventListener("input", renderCustomers);
+
+// POINT OF SALE
+
+function renderPosProducts() {
+    const grid = document.getElementById("posProductGrid");
+    const search = (document.getElementById("posSearch").value || "").toLowerCase();
+    const products = allProducts.filter(product =>
+        `${product.name} ${product.sku}`.toLowerCase().includes(search)
+    );
+    grid.replaceChildren();
+    document.getElementById("posProductCount").textContent = `${products.length} products`;
+
+    if (!products.length) {
+        const empty = document.createElement("div");
+        empty.className = "pos-empty";
+        empty.textContent = "No products match your search.";
+        grid.appendChild(empty);
+        return;
+    }
+
+    products.forEach(product => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pos-product";
+        button.disabled = Number(product.stock_quantity) <= 0;
+
+        const name = document.createElement("strong");
+        name.textContent = product.name;
+        const sku = document.createElement("span");
+        sku.textContent = `SKU: ${product.sku}`;
+        const stock = document.createElement("span");
+        stock.textContent = `Available: ${product.stock_quantity}`;
+        const price = document.createElement("span");
+        price.className = "pos-price";
+        price.textContent = formatPrice(product.price);
+
+        button.append(name, sku, stock, price);
+        if (Number(product.stock_quantity) <= 0) {
+            button.title = "This product is out of stock";
+            button.style.opacity = "0.5";
+            button.style.cursor = "not-allowed";
+        } else {
+            button.addEventListener("click", () => addToCart(product.id));
+        }
+        grid.appendChild(button);
+    });
+}
+
+function addToCart(productId) {
+    const product = allProducts.find(item => Number(item.id) === Number(productId));
+    if (!product) return;
+
+    const existing = cart.find(item => Number(item.product_id) === Number(productId));
+    const currentQuantity = existing ? existing.quantity : 0;
+
+    if (currentQuantity + 1 > Number(product.stock_quantity)) {
+        showMessage("posMessage", `Only ${product.stock_quantity} units of ${product.name} are available.`, "error");
+        return;
+    }
+
+    if (existing) {
+        existing.quantity += 1;
+    } else {
+        cart.push({
+            product_id: Number(product.id),
+            name: product.name,
+            sku: product.sku,
+            price: Number(product.price),
+            quantity: 1
+        });
+    }
+    showMessage("posMessage", `${product.name} added to cart.`);
+    renderCart();
+}
+
+function changeCartQuantity(productId, quantity) {
+    const item = cart.find(entry => Number(entry.product_id) === Number(productId));
+    const product = allProducts.find(entry => Number(entry.id) === Number(productId));
+    if (!item || !product) return;
+
+    const newQuantity = Number(quantity);
+    if (!Number.isInteger(newQuantity) || newQuantity < 1) {
+        removeFromCart(productId);
+        return;
+    }
+    if (newQuantity > Number(product.stock_quantity)) {
+        showMessage("posMessage", `Only ${product.stock_quantity} units of ${product.name} are available.`, "error");
+        renderCart();
+        return;
+    }
+    item.quantity = newQuantity;
+    renderCart();
+}
+
+function removeFromCart(productId) {
+    cart = cart.filter(item => Number(item.product_id) !== Number(productId));
+    renderCart();
+}
+
+function clearCart() {
+    cart = [];
+    renderCart();
+    showMessage("posMessage", "Cart cleared.");
+}
+
+function renderCart() {
+    const tbody = document.getElementById("cartList");
+    tbody.replaceChildren();
+
+    if (!cart.length) {
+        const row = tbody.insertRow();
+        makeCell(row, "Your cart is empty.", "empty-state").colSpan = 5;
+    } else {
+        cart.forEach(item => {
+            const row = tbody.insertRow();
+            makeCell(row, item.name);
+
+            const quantityCell = row.insertCell();
+            const quantityInput = document.createElement("input");
+            quantityInput.type = "number";
+            quantityInput.min = "1";
+            quantityInput.step = "1";
+            quantityInput.max = String(allProducts.find(p => Number(p.id) === item.product_id)?.stock_quantity || item.quantity);
+            quantityInput.value = item.quantity;
+            quantityInput.className = "pos-quantity";
+            quantityInput.addEventListener("change", () => changeCartQuantity(item.product_id, quantityInput.value));
+            quantityCell.appendChild(quantityInput);
+
+            makeCell(row, formatPrice(item.price));
+            makeCell(row, formatPrice(item.price * item.quantity));
+
+            const actionCell = row.insertCell();
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "button button-danger button-small";
+            remove.textContent = "×";
+            remove.title = "Remove item";
+            remove.addEventListener("click", () => removeFromCart(item.product_id));
+            actionCell.appendChild(remove);
+        });
+    }
+
+    const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    document.getElementById("cartCount").textContent = `${cart.length} items`;
+    document.getElementById("cartItemCount").textContent = totalQuantity;
+    document.getElementById("cartTotal").textContent = formatPrice(total);
+}
+
+// CHECKOUT — FIXED TOTAL AND CUSTOMER NAME
+
+async function checkoutSale() {
+    if (!cart.length) {
+        showMessage("posMessage", "Add at least one product before checkout.", "error");
+        return;
+    }
+
+    const button = document.getElementById("checkoutButton");
+    const customerSelect = document.getElementById("posCustomer");
+    const customerValue = customerSelect.value;
+
+    // Calculate and save the total BEFORE clearing the cart.
+    const calculatedTotal = cart.reduce((sum, item) => {
+        return sum + (Number(item.price) * Number(item.quantity));
+    }, 0);
+
+    // Save the selected customer name before checkout.
+    const selectedCustomerName = customerValue
+        ? customerSelect.options[customerSelect.selectedIndex].text
+        : "Walk-in Customer";
+
+    const payload = {
+        customer_id: customerValue ? Number(customerValue) : null,
+        items: cart.map(item => ({
+            product_id: item.product_id,
+            quantity: item.quantity
+        }))
+    };
+
+    if (!confirm(`Complete this sale for ${formatPrice(calculatedTotal)}?`)) return;
+
+    button.disabled = true;
+    button.textContent = "Processing...";
+
+    try {
+        const result = await apiRequest(`${API}/sales`, {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+
+        // Clear the cart only after the sale has been saved successfully.
+        cart = [];
+        renderCart();
+
+        // Pass the calculated amount and customer name to the receipt.
+        showReceipt(result, selectedCustomerName, calculatedTotal);
+
+        showMessage("posMessage", "Sale completed successfully.");
+
+        await loadProducts();
+        await loadCustomers();
+        await loadSales();
+
+    } catch (error) {
+        showMessage("posMessage", error.message, "error");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Complete sale";
+    }
+}
+
+// RECEIPT — FIXED TOTAL PAID
+
+function showReceipt(sale, selectedCustomerName = "Walk-in Customer", calculatedTotal = 0) {
+    const panel = document.getElementById("receiptPanel");
+    const area = document.getElementById("receiptArea");
+    area.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "FRESHMART";
+    area.appendChild(heading);
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "receipt-center";
+    subtitle.textContent = "Supermarket Sales Receipt";
+    area.appendChild(subtitle);
+
+    const saleId = sale.sale_id ?? sale.id ?? "—";
+    const date = sale.sale_date
+        ? new Date(sale.sale_date).toLocaleString()
+        : new Date().toLocaleString();
+
+    const customer = selectedCustomerName ||
+        sale.customer_name ||
+        sale.customer ||
+        "Walk-in Customer";
+
+    addReceiptLine(area, "Receipt number", `#${saleId}`);
+    addReceiptLine(area, "Date", date);
+    addReceiptLine(area, "Customer", customer);
+
+    const separator = document.createElement("hr");
+    area.appendChild(separator);
+
+    const items = sale.items || [];
+
+    items.forEach(item => {
+        const itemName = item.product_name || item.name || `Product ${item.product_id || ""}`;
+        const quantity = Number(item.quantity || 0);
+        const unitPrice = Number(item.unit_price ?? item.price ?? 0);
+        const subtotal = Number(item.subtotal ?? (quantity * unitPrice));
+
+        addReceiptLine(
+            area,
+            `${itemName} × ${quantity}`,
+            formatPrice(subtotal)
+        );
+    });
+
+    const separator2 = document.createElement("hr");
+    area.appendChild(separator2);
+
+    // Use the saved cart calculation for TOTAL PAID.
+    addReceiptLine(
+        area,
+        "TOTAL PAID",
+        formatPrice(calculatedTotal)
+    );
+
+    if (Number(sale.points_awarded || 0) > 0) {
+        addReceiptLine(area, "Loyalty points earned", sale.points_awarded);
+    }
+
+    const thanks = document.createElement("p");
+    thanks.className = "receipt-center";
+    thanks.textContent = "Thank you for shopping with FreshMart!";
+    thanks.style.marginTop = "18px";
+    area.appendChild(thanks);
+
+    const actions = document.createElement("div");
+    actions.className = "receipt-actions";
+
+    const printButton = document.createElement("button");
+    printButton.type = "button";
+    printButton.className = "button button-primary";
+    printButton.textContent = "Print receipt";
+    printButton.addEventListener("click", () => window.print());
+
+    actions.appendChild(printButton);
+    area.appendChild(actions);
+
+    panel.classList.remove("hidden");
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function addReceiptLine(container, label, value) {
+    const line = document.createElement("div");
+    line.className = "receipt-line";
+    const left = document.createElement("span");
+    left.textContent = label;
+    const right = document.createElement("strong");
+    right.textContent = String(value);
+    line.append(left, right);
+    container.appendChild(line);
+}
+
+async function loadSales() {
+    const tbody = document.getElementById("salesList");
+    tbody.replaceChildren();
+    try {
+        const result = await apiRequest(`${API}/sales`);
+        const sales = Array.isArray(result) ? result : (result.sales || result.items || []);
+        if (!sales.length) {
+            const row = tbody.insertRow();
+            makeCell(row, "No sales have been recorded yet.", "empty-state").colSpan = 5;
+            return;
+        }
+        sales.forEach(sale => {
+            const row = tbody.insertRow();
+            makeCell(row, `#${sale.id ?? sale.sale_id ?? "—"}`);
+            makeCell(row, sale.sale_date ? new Date(sale.sale_date).toLocaleString() : "—");
+            makeCell(row, sale.customer_name || "Walk-in Customer");
+            makeCell(row, sale.item_count ?? sale.total_items ?? "—");
+            makeCell(row, formatPrice(sale.total_amount ?? sale.total ?? 0));
+        });
+    } catch (error) {
+        const row = tbody.insertRow();
+        makeCell(row, error.message, "empty-state").colSpan = 5;
+        showMessage("salesMessage", error.message, "error");
+    }
+}
+
+document.getElementById("posSearch").addEventListener("input", renderPosProducts);
+
+// REFRESH ALL DATA
+
+async function refreshData() {
+    try {
+        await loadSuppliers();
+        await loadProducts();
+        populateRestockProducts();
+        await loadStockReceipts();
+        await loadCustomers();
+        await loadSales();
+    } catch (error) {
+        console.error(error);
+        showMessage("lowStockMessage", error.message, "error");
+    }
+}
+
+document.getElementById("inventorySearch").addEventListener("input", renderInventory);
+
+document.querySelectorAll(".nav-link").forEach(link => {
+    link.addEventListener("click", () => {
+        document.querySelectorAll(".nav-link").forEach(item => item.classList.remove("active"));
+        link.classList.add("active");
+    });
+});
+
+renderCart();
+refreshData();
+</script>
+</body>
+</html>
