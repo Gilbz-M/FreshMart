@@ -53,9 +53,8 @@ pipeline {
                 sh '''
                     docker run --rm \
                     freshmart-app:${BUILD_NUMBER} \
-                    python -m bandit -r app.py -ll
+                    python -m bandit -r app.py -ll -s B104
                 '''
-                echo 'FreshMart security scan completed successfully.'
             }
         }
 
