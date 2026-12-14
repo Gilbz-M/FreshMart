@@ -64,15 +64,37 @@ pipeline {
                 echo 'FreshMart image tagged successfully.'
             }
         }
+
+        stage('Deploy FreshMart Application') {
+            steps {
+                sh '''
+                    docker rm -f freshmart-compose-app || true
+
+                    docker run -d \
+                    --name freshmart-compose-app \
+                    --restart unless-stopped \
+                    --network freshmart_default \
+                    -p 5001:5000 \
+                    -e DB_HOST=db \
+                    -e DB_PORT=5432 \
+                    -e DB_NAME=freshmart \
+                    -e DB_USER=freshmart_user \
+                    -e DB_PASSWORD=freshmart123 \
+                    freshmart-app:${BUILD_NUMBER}
+                '''
+
+                echo 'FreshMart application deployed successfully.'
+            }
+        }
     }
 
     post {
         success {
-            echo 'FreshMart build, tests and security scan completed successfully.'
+            echo 'FreshMart build, tests, security scan and deployment completed successfully.'
         }
 
         failure {
-            echo 'FreshMart pipeline failed. Check the build, tests or security scan.'
+            echo 'FreshMart pipeline failed. Check the console output.'
         }
     }
 }
