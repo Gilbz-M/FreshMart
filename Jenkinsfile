@@ -48,6 +48,17 @@ pipeline {
             }
         }
 
+        stage('Static Application Security Testing') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    freshmart-app:${BUILD_NUMBER} \
+                    python -m bandit -r app.py -ll
+                '''
+                echo 'FreshMart security scan completed successfully.'
+            }
+        }
+
         stage('Tag Docker Image') {
             steps {
                 sh 'docker tag freshmart-app:${BUILD_NUMBER} freshmart-app:latest'
@@ -58,11 +69,11 @@ pipeline {
 
     post {
         success {
-            echo 'FreshMart build and automated tests completed successfully.'
+            echo 'FreshMart build, tests and security scan completed successfully.'
         }
 
         failure {
-            echo 'FreshMart pipeline failed. Check the test or build output.'
+            echo 'FreshMart pipeline failed. Check the build, tests or security scan.'
         }
     }
 }
