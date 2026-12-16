@@ -1,0 +1,107 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: freshmart-db-secret
+  namespace: freshmart
+type: Opaque
+stringData:
+  POSTGRES_DB: freshmart
+  POSTGRES_USER: freshmart_user
+  POSTGRES_PASSWORD: "REPLACE_WITH_DATABASE_PASSWORD"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: freshmart-postgres-pvc
+  namespace: freshmart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: freshmart-postgres
+  namespace: freshmart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: freshmart-postgres
+  template:
+    metadata:
+      labels:
+        app: freshmart-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: freshmart-db-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: freshmart-db-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: freshmart-db-secret
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql
+            - name: database-backup
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - freshmart_user
+                - -d
+                - freshmart
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - freshmart_user
+                - -d
+                - freshmart
+            initialDelaySeconds: 30
+            periodSeconds: 10
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: freshmart-postgres-pvc
+        - name: database-backup
+          configMap:
+            name: freshmart-db-backup
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: freshmart-db
+  namespace: freshmart
+spec:
+  selector:
+    app: freshmart-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+

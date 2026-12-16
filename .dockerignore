@@ -6,3 +6,7 @@ __pycache__/
 .pytest_cache/
 .env
 freshmart_backup.sql
+
+freshmart_k8s_backup.sql
+
+backup_before_auth_reports/

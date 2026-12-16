@@ -5,3 +5,8 @@ __pycache__/
 .env
 .pytest_cache/
 freshmart_backup.sql
+
+freshmart_k8s_backup.sql
+
+# Local backups - do not commit
+backup_before_auth_reports/

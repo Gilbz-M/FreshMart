@@ -36,7 +36,18 @@
     </style>
 </head>
 <body>
-<div class="app-layout">
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-brand"><div class="brand-mark">F</div><div><strong>FreshMart</strong><span class="muted">Management System</span></div></div>
+    <h2>Welcome back</h2><p class="muted">Sign in with your staff account to continue.</p>
+    <form id="loginForm" class="login-form">
+      <label>Username<input id="loginUsername" name="username" autocomplete="username" required></label>
+      <label>Password<input id="loginPassword" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="button button-primary" type="submit">Sign in</button><p id="loginMessage" class="message"></p>
+    </form>
+  </div>
+</div>
+<div class="app-layout hidden" id="appLayout">
     <aside class="sidebar">
         <div class="brand">
             <div class="brand-mark">F</div>
@@ -44,13 +55,14 @@
         </div>
         <nav class="sidebar-nav">
             <a class="nav-link active" href="#dashboard"><span>▦</span> Dashboard</a>
-            <a class="nav-link" href="#products"><span>▣</span> Products</a>
+            <a class="nav-link" href="#products" data-admin-only="true"><span>▣</span> Products</a>
             <a class="nav-link" href="#inventory"><span>▤</span> Inventory</a>
-            <a class="nav-link" href="#restocking"><span>↥</span> Stock Restocking</a>
+            <a class="nav-link" href="#restocking" data-admin-only="true"><span>↥</span> Stock Restocking</a>
             <a class="nav-link" href="#pos"><span>▧</span> Point of Sale</a>
-            <a class="nav-link" href="#suppliers"><span>♧</span> Suppliers</a>
+            <a class="nav-link" href="#suppliers" data-admin-only="true"><span>♧</span> Suppliers</a>
             <a class="nav-link" href="#customers"><span>♙</span> Customers</a>
-            <a class="nav-link" href="#reports"><span>▥</span> Reports</a>
+            <a class="nav-link" href="#reports" data-admin-only="true"><span>▥</span> Reports</a>
+            <a class="nav-link" href="#accounts" data-admin-only="true"><span>♙</span> Staff accounts</a>
         </nav>
         <div class="sidebar-bottom">
             <div class="system-status"><span class="status-dot"></span><div><strong>System online</strong><small>Database connected</small></div></div>
@@ -66,7 +78,7 @@
             </div>
             <div class="topbar-right">
                 <span class="online-pill"><span class="status-dot"></span> Online</span>
-                <button class="button button-light" type="button" onclick="refreshData()">↻ Refresh data</button>
+                <button class="button button-light" type="button" onclick="refreshData()">↻ Refresh data</button><div class="user-chip" id="userChip"><div class="user-avatar" id="userAvatar">FM</div><div><strong id="currentUsername">Staff</strong><small id="currentRole">Role</small></div><button class="button button-light button-small" type="button" id="logoutButton">Log out</button></div>
             </div>
         </header>
 
@@ -95,7 +107,7 @@
         </section>
 
         <!-- PRODUCTS -->
-        <section id="products" class="page-section">
+        <section id="products" class="page-section" data-admin-only="true">
             <div class="section-heading"><div><p class="eyebrow">CATALOGUE</p><h2>Product management</h2><p class="muted">Add, update and manage supermarket products.</p></div></div>
             <div class="panel">
                 <div class="panel-heading"><div><h3>Add a product</h3><p class="muted">Enter the product details below.</p></div></div>
@@ -148,7 +160,7 @@
         </section>
 
         <!-- STOCK RESTOCKING -->
-        <section id="restocking" class="page-section">
+        <section id="restocking" class="page-section" data-admin-only="true">
             <div class="section-heading"><div><p class="eyebrow">INVENTORY CONTROL</p><h2>Stock restocking</h2><p class="muted">Record deliveries from suppliers and automatically update product stock.</p></div></div>
             <div class="restock-layout">
                 <div class="panel">
@@ -234,7 +246,7 @@
         </section>
 
         <!-- SUPPLIERS -->
-        <section id="suppliers" class="page-section">
+        <section id="suppliers" class="page-section" data-admin-only="true">
             <div class="section-heading"><div><p class="eyebrow">PROCUREMENT</p><h2>Supplier management</h2><p class="muted">Maintain supplier contacts and link suppliers to products.</p></div></div>
             <div class="panel">
                 <div class="panel-heading"><div><h3>Add a supplier</h3><p class="muted">Register a supplier's contact information.</p></div></div>
@@ -290,7 +302,7 @@
                     <tbody id="customerList"><tr><td colspan="6" class="empty-state">Loading customers...</td></tr></tbody>
                 </table></div>
             </div>
-            <div class="panel hidden" id="editCustomerSection">
+            <div class="panel hidden" id="editCustomerSection" data-admin-only="true">
                 <div class="panel-heading"><div><h3>Edit customer</h3><p class="muted">Update the selected customer's information.</p></div><button type="button" class="button button-light button-small" onclick="cancelCustomerEdit()">Cancel</button></div>
                 <form id="editCustomerForm" class="form-grid">
                     <input type="hidden" id="editCustomerId">
@@ -300,7 +312,7 @@
                     <div class="form-actions form-span"><button class="button button-primary" type="submit">Save customer changes</button><p id="editCustomerMessage" class="message"></p></div>
                 </form>
             </div>
-            <div class="panel">
+            <div class="panel" data-admin-only="true">
                 <div class="panel-heading"><div><h3>Reward loyalty points</h3><p class="muted">Add points to a customer's existing loyalty balance.</p></div><span class="loyalty-icon">★</span></div>
                 <form id="loyaltyForm" class="form-grid">
                     <label class="form-span">Select customer<select id="loyaltyCustomerId" required><option value="">Select a customer</option></select></label>
@@ -312,9 +324,42 @@
         </section>
 
         <!-- REPORTS -->
-        <section id="reports" class="page-section">
-            <div class="section-heading"><div><p class="eyebrow">ANALYTICS</p><h2>Reports</h2><p class="muted">Sales and operational reporting will be implemented after the POS module.</p></div></div>
-            <div class="placeholder-card"><div class="placeholder-icon">▥</div><h3>Reports module coming next</h3><p>This section will provide daily sales summaries and inventory reports.</p></div>
+        <section id="reports" class="page-section" data-admin-only="true">
+            <div class="section-heading"><div><p class="eyebrow">ANALYTICS</p><h2>Business reports</h2><p class="muted">Review sales performance and current inventory position.</p></div></div>
+            <div class="panel"><div class="report-filters">
+                <label>Start date<input type="date" id="reportStartDate"></label>
+                <label>End date<input type="date" id="reportEndDate"></label>
+                <button class="button button-primary" id="loadReportsButton" type="button">Generate report</button>
+                <button class="button button-light" id="exportReportButton" type="button">Export CSV</button>
+            </div><p id="reportMessage" class="message"></p></div>
+            <div class="stats-grid">
+                <article class="stat-card"><div class="stat-icon green">R</div><div><p>Total revenue</p><strong id="reportRevenue">0 RWF</strong><small>For selected period</small></div></article>
+                <article class="stat-card"><div class="stat-icon blue">#</div><div><p>Transactions</p><strong id="reportTransactions">0</strong><small>Completed sales</small></div></article>
+                <article class="stat-card"><div class="stat-icon amber">Ø</div><div><p>Average sale</p><strong id="reportAverage">0 RWF</strong><small>Per transaction</small></div></article>
+                <article class="stat-card"><div class="stat-icon red">!</div><div><p>Low stock items</p><strong id="reportLowStock">0</strong><small>Current inventory</small></div></article>
+            </div>
+            <div class="report-grid">
+                <div class="panel"><div class="panel-heading"><div><h3>Daily revenue</h3><p class="muted">Revenue by day in the selected period.</p></div></div><div id="dailySalesChart" class="report-bars"><p class="empty-state">Generate a report to view daily revenue.</p></div></div>
+                <div class="panel"><div class="panel-heading"><div><h3>Best-selling products</h3><p class="muted">Top products ranked by units sold.</p></div></div><div class="table-wrapper"><table><thead><tr><th>Product</th><th>Units</th><th>Revenue</th></tr></thead><tbody id="bestSellersList"><tr><td colspan="3" class="empty-state">No report generated yet.</td></tr></tbody></table></div></div>
+            </div>
+            <div class="panel"><div class="panel-heading"><div><h3>Inventory valuation</h3><p class="muted">Estimated value based on current selling prices and stock quantities.</p></div></div><div class="mini-stats"><div><span>Products</span><strong id="reportProductCount">0</strong></div><div><span>Stock units</span><strong id="reportStockUnits">0</strong></div><div><span>Inventory value</span><strong id="reportInventoryValue">0 RWF</strong></div><div><span>Out of stock</span><strong id="reportOutOfStock">0</strong></div></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Low stock report</h3><p class="muted">Products at or below the 10-unit threshold.</p></div></div><div class="table-wrapper"><table><thead><tr><th>Product</th><th>SKU</th><th>Available stock</th></tr></thead><tbody id="reportLowStockList"><tr><td colspan="3" class="empty-state">No report generated yet.</td></tr></tbody></table></div></div>
+        </section>
+
+        <!-- USER MANAGEMENT -->
+        <section id="accounts" class="page-section" data-admin-only="true">
+            <div class="section-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2>Staff accounts</h2><p class="muted">Create and manage Cashier accounts. Admin access is reserved for the initial administrator.</p></div></div>
+            <div class="panel"><div class="panel-heading"><div><h3>Create Cashier account</h3><p class="muted">Use a unique username and a password of at least 8 characters.</p></div></div>
+                <form id="createUserForm" class="account-form">
+                    <label>Username<input id="newUsername" minlength="3" required></label>
+                    <label>Temporary password<input id="newUserPassword" type="password" minlength="8" required></label>
+                    <label>Role<input value="Cashier" disabled></label>
+                    <button class="button button-primary" type="submit">Create account</button>
+                </form><p id="userMessage" class="message"></p>
+            </div>
+            <div class="panel"><div class="panel-heading"><div><h3>Registered staff</h3><p class="muted">Deactivate accounts when staff leave the business.</p></div><button class="button button-light button-small" id="refreshUsersButton" type="button">Refresh</button></div>
+                <div class="table-wrapper"><table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody id="usersList"><tr><td colspan="5" class="empty-state">Loading staff accounts...</td></tr></tbody></table></div>
+            </div>
         </section>
 
         <footer class="main-footer"><span>FreshMart Supermarket Management System</span><span>Built for reliable store operations</span></footer>
@@ -356,10 +401,12 @@ function makeCell(row, value, className = "") {
 
 async function apiRequest(url, options = {}) {
     const response = await fetch(url, {
+        credentials: "same-origin",
         ...options,
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
     });
     const data = await response.json().catch(() => ({}));
+    if (response.status === 401 && typeof showLoginScreen === "function") showLoginScreen(data.error || "Your session has expired. Please sign in again.");
     if (!response.ok) throw new Error(data.error || data.message || "The request could not be completed.");
     return data;
 }
@@ -750,7 +797,7 @@ document.getElementById("restockForm").addEventListener("submit", async event =>
     };
     try {
         const result = await apiRequest(`${API}/restock`, { method: "POST", body: JSON.stringify(payload) });
-        showMessage("restockMessage", `Stock received successfully. Previous stock: ${result.previous_stock}; received: ${result.received_quantity}; new stock: ${result.new_stock}.`);
+        showMessage("restockMessage", `Stock received successfully. Previous stock: ${result.previous_stock}; received: ${result.quantity_received}; new stock: ${result.new_stock}.`);
         event.target.reset();
         await loadProducts();
         populateRestockProducts();
@@ -1279,7 +1326,7 @@ async function refreshData() {
         await loadSuppliers();
         await loadProducts();
         populateRestockProducts();
-        await loadStockReceipts();
+        if (freshMartUser && freshMartUser.role === "admin") await loadStockReceipts();
         await loadCustomers();
         await loadSales();
     } catch (error) {
@@ -1300,5 +1347,124 @@ document.querySelectorAll(".nav-link").forEach(link => {
 renderCart();
 refreshData();
 </script>
+
+<script>
+let freshMartUser = null;
+let latestReport = null;
+function showLoginScreen(message = "") {
+    document.getElementById("loginScreen").classList.remove("hidden");
+    document.getElementById("appLayout").classList.add("hidden");
+    if (message) { const el=document.getElementById("loginMessage"); el.textContent=message; el.className="message error"; }
+}
+function applyRoleAccess() {
+    const isAdmin = freshMartUser && freshMartUser.role === "admin";
+    document.body.classList.toggle("cashier-mode", !isAdmin);
+    document.querySelectorAll("[data-admin-only]").forEach(el => el.classList.toggle("hidden", !isAdmin));
+    document.getElementById("currentUsername").textContent = freshMartUser.username;
+    document.getElementById("currentRole").textContent = freshMartUser.role;
+    document.getElementById("userAvatar").textContent = freshMartUser.username.slice(0,2).toUpperCase();
+}
+async function authFetch(url, options={}) {
+    const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error || "Request failed");
+    return data;
+}
+async function initializeFreshMartAuth() {
+    try {
+        const result=await authFetch(`${API}/me`);
+        if(!result.user){showLoginScreen();return;}
+        freshMartUser=result.user;
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("appLayout").classList.remove("hidden");
+        applyRoleAccess();
+        await refreshData();
+        if(freshMartUser.role==="admin") { await loadUsers(); await loadReports(); }
+    } catch(error) { showLoginScreen(error.message); }
+}
+document.getElementById("loginForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=event.target.querySelector("button[type=submit]");button.disabled=true;
+    try {
+        const result=await authFetch(`${API}/login`,{method:"POST",body:JSON.stringify({username:document.getElementById("loginUsername").value.trim(),password:document.getElementById("loginPassword").value})});
+        freshMartUser=result.user;
+        document.getElementById("loginForm").reset();
+        document.getElementById("loginMessage").textContent="";
+        await initializeFreshMartAuth();
+    } catch(error) { const el=document.getElementById("loginMessage");el.textContent=error.message;el.className="message error"; }
+    finally {button.disabled=false;}
+});
+document.getElementById("logoutButton").addEventListener("click",async()=>{
+    try{await authFetch(`${API}/logout`,{method:"POST"});}finally{freshMartUser=null;cart=[];showLoginScreen("You have been logged out.");}
+});
+
+function reportDateDefaults(){
+    const end=new Date();const start=new Date();start.setDate(end.getDate()-6);
+    const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    document.getElementById("reportStartDate").value=iso(start);
+    document.getElementById("reportEndDate").value=iso(end);
+}
+async function loadReports(){
+    if(!freshMartUser || freshMartUser.role!=="admin")return;
+    const start=document.getElementById("reportStartDate").value;
+    const end=document.getElementById("reportEndDate").value;
+    try{
+        const data=await authFetch(`${API}/reports/summary?start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}`);
+        latestReport=data;
+        document.getElementById("reportRevenue").textContent=formatPrice(data.totals.revenue);
+        document.getElementById("reportTransactions").textContent=Number(data.totals.transactions).toLocaleString();
+        document.getElementById("reportAverage").textContent=formatPrice(data.totals.average_sale);
+        document.getElementById("reportLowStock").textContent=data.inventory.low_stock_count;
+        document.getElementById("reportProductCount").textContent=data.inventory.product_count;
+        document.getElementById("reportStockUnits").textContent=Number(data.inventory.stock_units).toLocaleString();
+        document.getElementById("reportInventoryValue").textContent=formatPrice(data.inventory.inventory_value);
+        document.getElementById("reportOutOfStock").textContent=data.inventory.out_of_stock_count;
+        const sellers=document.getElementById("bestSellersList");sellers.replaceChildren();
+        if(!data.best_sellers.length){const tr=sellers.insertRow();const td=tr.insertCell();td.colSpan=3;td.className="empty-state";td.textContent="No sales in this period.";}
+        data.best_sellers.forEach(item=>{const tr=sellers.insertRow();makeCell(tr,item.name);makeCell(tr,item.quantity_sold);makeCell(tr,formatPrice(item.revenue));});
+        const low=document.getElementById("reportLowStockList");low.replaceChildren();
+        if(!data.low_stock.length){const tr=low.insertRow();const td=tr.insertCell();td.colSpan=3;td.className="empty-state";td.textContent="No low-stock products.";}
+        data.low_stock.forEach(item=>{const tr=low.insertRow();makeCell(tr,item.name);makeCell(tr,item.sku);makeCell(tr,item.stock_quantity);});
+        const chart=document.getElementById("dailySalesChart");chart.replaceChildren();
+        const max=Math.max(1,...data.daily_sales.map(x=>Number(x.revenue)));
+        if(!data.daily_sales.length){chart.textContent="No sales recorded in this period.";chart.className="report-bars empty-state";}
+        else {chart.className="report-bars";data.daily_sales.forEach(item=>{const row=document.createElement("div");row.className="report-bar-row";const label=document.createElement("span");label.textContent=new Date(item.day+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});const track=document.createElement("div");track.className="report-bar-track";const fill=document.createElement("div");fill.className="report-bar-fill";fill.style.width=`${Math.max(1,Number(item.revenue)/max*100)}%`;track.append(fill);const value=document.createElement("strong");value.textContent=formatPrice(item.revenue);row.append(label,track,value);chart.append(row);});}
+        showMessage("reportMessage",`Report generated for ${data.start_date} to ${data.end_date}.`);
+    }catch(error){showMessage("reportMessage",error.message,"error");}
+}
+document.getElementById("loadReportsButton").addEventListener("click",loadReports);
+document.getElementById("exportReportButton").addEventListener("click",()=>{
+    if(!latestReport){showMessage("reportMessage","Generate a report first.","error");return;}
+    const rows=[["FreshMart report",latestReport.start_date,latestReport.end_date],["Revenue",latestReport.totals.revenue],["Transactions",latestReport.totals.transactions],["Average sale",latestReport.totals.average_sale],["Product","Units sold","Revenue"],...latestReport.best_sellers.map(x=>[x.name,x.quantity_sold,x.revenue])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`freshmart-report-${latestReport.start_date}-to-${latestReport.end_date}.csv`;a.click();URL.revokeObjectURL(url);
+});
+
+async function loadUsers(){
+    if(!freshMartUser || freshMartUser.role!=="admin")return;
+    const body=document.getElementById("usersList");body.replaceChildren();
+    try{
+        const users=await authFetch(`${API}/users`);
+        if(!users.length){const tr=body.insertRow();const td=tr.insertCell();td.colSpan=5;td.className="empty-state";td.textContent="No staff accounts found.";return;}
+        users.forEach(user=>{
+            const tr=body.insertRow();makeCell(tr,user.username);
+            const role=makeCell(tr,user.role);role.innerHTML=`<span class="role-pill ${user.role}">${user.role}</span>`;
+            makeCell(tr,user.is_active?"Active":"Inactive");makeCell(tr,user.created_at?new Date(user.created_at).toLocaleDateString():"—");
+            const actions=tr.insertCell();actions.className="action-cell";
+            if(user.id!==freshMartUser.id){const toggle=document.createElement("button");toggle.className=`button ${user.is_active?"button-danger":"button-light"} button-small`;toggle.textContent=user.is_active?"Deactivate":"Activate";toggle.addEventListener("click",async()=>{try{await authFetch(`${API}/users/${user.id}/status`,{method:"PATCH",body:JSON.stringify({is_active:!user.is_active})});await loadUsers();}catch(e){showMessage("userMessage",e.message,"error");}});actions.append(toggle);}
+            const reset=document.createElement("button");reset.className="button button-light button-small";reset.textContent="Reset password";reset.addEventListener("click",async()=>{const password=prompt(`Enter a new password for ${user.username} (at least 8 characters):`);if(password===null)return;try{await authFetch(`${API}/users/${user.id}/password`,{method:"PATCH",body:JSON.stringify({password})});showMessage("userMessage",`Password reset for ${user.username}.`);}catch(e){showMessage("userMessage",e.message,"error");}});actions.append(reset);
+        });
+    }catch(error){const tr=body.insertRow();const td=tr.insertCell();td.colSpan=5;td.className="empty-state";td.textContent=error.message;}
+}
+document.getElementById("createUserForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    try{const result=await authFetch(`${API}/users`,{method:"POST",body:JSON.stringify({username:document.getElementById("newUsername").value.trim(),password:document.getElementById("newUserPassword").value,role:"cashier"})});event.target.reset();showMessage("userMessage",`Cashier account ${result.user.username} created successfully.`);await loadUsers();}
+    catch(error){showMessage("userMessage",error.message,"error");}
+});
+document.getElementById("refreshUsersButton").addEventListener("click",loadUsers);
+reportDateDefaults();
+initializeFreshMartAuth();
+</script>
+
 </body>
 </html>
